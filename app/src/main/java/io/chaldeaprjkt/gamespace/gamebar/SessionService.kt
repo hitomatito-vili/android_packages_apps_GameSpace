@@ -29,6 +29,7 @@ import android.os.UserHandle
 import android.util.Log
 import dagger.hilt.android.AndroidEntryPoint
 import io.chaldeaprjkt.gamespace.data.AppSettings
+import io.chaldeaprjkt.gamespace.data.GameOptimizationManager
 import io.chaldeaprjkt.gamespace.data.GameSession
 import io.chaldeaprjkt.gamespace.data.SystemSettings
 import io.chaldeaprjkt.gamespace.utils.GameModeUtils
@@ -50,6 +51,9 @@ class SessionService : Hilt_SessionService() {
 
     @Inject
     lateinit var session: GameSession
+
+    @Inject
+    lateinit var gameOptimization: GameOptimizationManager
 
     @Inject
     lateinit var screenUtils: ScreenUtils
@@ -148,6 +152,7 @@ class SessionService : Hilt_SessionService() {
             session.register(app)
             applyGameModeConfig(app)
             gameBar.onGameStart()
+            scope.launch { gameOptimization.optimizeGameLaunch(app) }
             screenUtils.stayAwake = appSettings.stayAwake
             screenUtils.lockGesture = appSettings.lockGesture
             callListener.init()
