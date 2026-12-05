@@ -16,6 +16,7 @@
  */
 package io.chaldeaprjkt.gamespace.gamebar
 
+import android.app.GameManager
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -234,8 +235,12 @@ class GameBarService : Hilt_GameBarService() {
     }
 
     // for client service
-    fun onGameStart() {
-        SystemProperties.set("sys.perf_profile", "1")
+    fun onGameStart(gameMode: Int = GameManager.GAME_MODE_STANDARD) {
+        // Keep perf boost for Standard/Performance; disable it for Battery mode.
+        SystemProperties.set(
+            "sys.perf_profile",
+            if (gameMode == GameManager.GAME_MODE_BATTERY) "0" else "1"
+        )
         shouldClose = false
         isGameStarted = true
         if (isRootViewAdded && rootBarView.isAttachedToWindow) return

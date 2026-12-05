@@ -119,7 +119,7 @@ class SessionService : Hilt_SessionService() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        callListener.destory()
+        callListener.destroy()
 
         if (isBarConnected) {
             gameBar.onGameLeave()
@@ -150,8 +150,8 @@ class SessionService : Hilt_SessionService() {
             }
             session.unregister()
             session.register(app)
-            applyGameModeConfig(app)
-            gameBar.onGameStart()
+            val mode = applyGameModeConfig(app)
+            gameBar.onGameStart(mode)
             scope.launch { gameOptimization.optimizeGameLaunch(app) }
             screenUtils.stayAwake = appSettings.stayAwake
             screenUtils.lockGesture = appSettings.lockGesture
@@ -176,7 +176,7 @@ class SessionService : Hilt_SessionService() {
         return START_STICKY
     }
 
-    private fun applyGameModeConfig(app: String) {
+    private fun applyGameModeConfig(app: String): Int {
         val preferred = settings.userGames.firstOrNull { it.packageName == app }
             ?.mode ?: GameModeUtils.defaultPreferredMode
         gameModeUtils.activeGame = settings.userGames.firstOrNull { it.packageName == app }
@@ -185,6 +185,7 @@ class SessionService : Hilt_SessionService() {
                 .takeIf { it.contains(preferred) }
                 ?.run { gameManager.setGameMode(app, preferred) }
         }
+        return preferred
     }
 
     companion object {

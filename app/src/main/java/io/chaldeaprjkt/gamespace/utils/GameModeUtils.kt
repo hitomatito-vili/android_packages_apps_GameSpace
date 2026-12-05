@@ -97,10 +97,17 @@ class GameModeUtils @Inject constructor(private val context: Context) {
         return info.firstOrNull()?.activityInfo
     }
 
-    fun isAngleUsed(packageName: String?) = packageName?.let {
-        DeviceConfig.getString(DeviceConfig.NAMESPACE_GAME_OVERLAY, it, null)
-            ?.contains("useAngle=true")
-    } ?: false
+    fun isAngleUsed(packageName: String?): Boolean {
+        val pkg = packageName ?: return false
+        val deviceConfig = DeviceConfig.getString(DeviceConfig.NAMESPACE_GAME_OVERLAY, pkg, null)
+        if (deviceConfig?.contains("useAngle=true") == true) return true
+
+        val secureOverlay = Settings.Secure.getString(
+            context.contentResolver, Settings.Secure.GAME_OVERLAY
+        ) ?: return false
+        // Format written by setIntervention(): "<package>;;mode=...,useAngle=true:..."
+        return secureOverlay.startsWith("$pkg;;") && secureOverlay.contains("useAngle=true")
+    }
 
     companion object {
         const val defaultPreferredMode = GameManager.GAME_MODE_STANDARD
