@@ -22,4 +22,5 @@ data class SessionState(
     var fastChargeMode: Int? = null,
     var highTouchPollingRate: Boolean? = null,
     var displayAutoOutdoor: Boolean? = null,
+    var adbEnabled: Boolean? = null,
 )

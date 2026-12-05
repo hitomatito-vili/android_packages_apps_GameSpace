@@ -120,6 +120,12 @@
             android:title="@string/three_screenshot_disabled_title" />
 
         <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="gamespace_adb_disabled"
+            android:summary="@string/adb_disabled_summary"
+            android:title="@string/adb_disabled_title" />
+
+        <SwitchPreferenceCompat
             android:defaultValue="true"
             android:key="double_tap_sleep_gesture"
             android:title="@string/double_tap_to_sleep_title"

@@ -62,6 +62,7 @@ class GameSession @Inject constructor(
             },
             highTouchPollingRate = systemSettings.highTouchPollingRate,
             displayAutoOutdoor = systemSettings.displayAutoOutdoor,
+            adbEnabled = systemSettings.adbEnabled,
         )
         if (appSettings.noHeadsUp) {
             systemSettings.headsup = false
@@ -102,6 +103,9 @@ class GameSession @Inject constructor(
         if (appSettings.displayAutoOutdoor) {
             systemSettings.displayAutoOutdoor = false
         }
+        if (appSettings.noAdbEnabled) {
+            systemSettings.adbEnabled = false
+        }
     }
 
     fun unregister() {
@@ -137,6 +141,9 @@ class GameSession @Inject constructor(
         }
         if (appSettings.displayAutoOutdoor) {
             orig.displayAutoOutdoor?.let { systemSettings.displayAutoOutdoor = it }
+        }
+        if (appSettings.noAdbEnabled) {
+            orig.adbEnabled?.let { systemSettings.adbEnabled = it }
         }
         state = null
     }
