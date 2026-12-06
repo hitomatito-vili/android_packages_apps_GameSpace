@@ -45,16 +45,18 @@ class PanelView @JvmOverloads constructor(
 
     private fun applyRelativeLocation() {
         doOnLayout {
-            if (defaultY == null)
-                defaultY = y
+            if (defaultY == null) defaultY = y
 
-            val safeArea = rootWindowInsets.getInsets(WindowInsets.Type.systemBars())
-            val minY = safeArea.top + 16.dp
-            val maxY = safeArea.top + (parent as View).height - safeArea.bottom - height - 16.dp
-            if (minY > maxY) {
-                y = relativeY.coerceIn(maxY, minY).toFloat()
+            val insets = rootWindowInsets?.getInsets(WindowInsets.Type.systemBars())
+            val parentHeight = (parent as? View)?.height ?: return@doOnLayout
+            val topInset = insets?.top ?: 0
+            val bottomInset = insets?.bottom ?: 0
+            val minY = topInset + 16.dp
+            val maxY = topInset + parentHeight - bottomInset - height - 16.dp
+            y = if (minY > maxY) {
+                minY.toFloat()
             } else {
-                y = relativeY.coerceIn(minY, maxY).toFloat()
+                relativeY.coerceIn(minY, maxY).toFloat()
             }
         }
     }

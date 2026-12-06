@@ -81,16 +81,19 @@ public class QuickStartAppView extends LinearLayout {
     private void updateAppIcons() {
         String appPackageNames = Settings.System.getString(mContext.getContentResolver(), "quick_start_apps");
         if (appPackageNames != null && !appPackageNames.isEmpty()) {
-            String[] packages = appPackageNames.split(",");
-            if (packages.length > 0) {
-                setupAppIcons(packages);
-                setVisibility(View.VISIBLE);
-            } else {
-                setVisibility(View.GONE);
+            List<String> packages = new ArrayList<>();
+            for (String pkg : appPackageNames.split(",")) {
+                if (pkg != null && !pkg.trim().isEmpty()) {
+                    packages.add(pkg.trim());
+                }
             }
-        } else {
-            setVisibility(View.GONE);
+            if (!packages.isEmpty()) {
+                setupAppIcons(packages.toArray(new String[0]));
+                setVisibility(View.VISIBLE);
+                return;
+            }
         }
+        setVisibility(View.GONE);
     }
 
     private void setupAppIcons(String[] packages) {
