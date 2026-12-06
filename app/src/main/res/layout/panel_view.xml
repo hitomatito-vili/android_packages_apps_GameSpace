@@ -90,6 +90,17 @@
                     android:textSize="13sp" />
             </RelativeLayout>
 
+            <TextView
+                android:id="@+id/panel_game_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="2dp"
+                android:alpha="0.72"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textSize="12sp" />
+
             <io.chaldeaprjkt.gamespace.widget.QuickStartAppView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

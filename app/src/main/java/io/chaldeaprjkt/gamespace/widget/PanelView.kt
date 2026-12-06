@@ -16,14 +16,18 @@
 package io.chaldeaprjkt.gamespace.widget
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowInsets
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.view.doOnLayout
 import io.chaldeaprjkt.gamespace.R
 import io.chaldeaprjkt.gamespace.utils.dp
+import io.chaldeaprjkt.gamespace.utils.di.ServiceViewEntryPoint
+import io.chaldeaprjkt.gamespace.utils.entryPointOf
 
 class PanelView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
@@ -41,6 +45,22 @@ class PanelView @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         applyRelativeLocation()
+        bindGameInfo()
+    }
+
+    private fun bindGameInfo() {
+        val gameName = findViewById<TextView>(R.id.panel_game_name) ?: return
+        val gameModeUtils = context.entryPointOf<ServiceViewEntryPoint>().gameModeUtils()
+        val pkg = gameModeUtils.activeGame?.packageName
+        val label = pkg?.let {
+            runCatching {
+                val pm = context.packageManager
+                val appInfo = pm.getApplicationInfo(it, 0)
+                pm.getApplicationLabel(appInfo).toString()
+            }.getOrNull()
+        }
+        gameName.text = label ?: context.getString(R.string.settings_title)
+        gameName.visibility = VISIBLE
     }
 
     private fun applyRelativeLocation() {

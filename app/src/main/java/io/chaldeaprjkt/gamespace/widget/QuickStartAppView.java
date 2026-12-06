@@ -125,16 +125,31 @@ public class QuickStartAppView extends LinearLayout {
         try {
             PackageManager packageManager = mContext.getPackageManager();
             Intent launchIntent = packageManager.getLaunchIntentForPackage(packageName);
-            if (launchIntent != null) {
-                String activityName = launchIntent.getComponent().getClassName();
+            if (launchIntent == null || launchIntent.getComponent() == null) return;
+
+            String activityName = launchIntent.getComponent().getClassName();
+            boolean freeformAvailable = false;
+            try {
+                packageManager.getPackageInfo("com.libremobileos.freeform", 0);
+                freeformAvailable = true;
+            } catch (PackageManager.NameNotFoundException ignored) {
+                freeformAvailable = false;
+            }
+
+            if (freeformAvailable) {
                 Intent freeformIntent = new Intent("com.libremobileos.freeform.START_FREEFORM")
                         .setPackage("com.libremobileos.freeform")
                         .putExtra("packageName", packageName)
                         .putExtra("activityName", activityName)
                         .putExtra("userId", UserHandle.myUserId());
                 mContext.sendBroadcast(freeformIntent);
+            } else {
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                mContext.startActivity(launchIntent);
             }
-        } catch (Exception e) {}
+        } catch (Exception ignored) {
+            // Best effort: quick start must never crash the overlay.
+        }
     }
 
     private class SettingsContentObserver extends ContentObserver {
