@@ -26,15 +26,12 @@ class NotificationTile @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
 ) : BaseTile(context, attrs) {
 
-    private var activeMode = true
+    private var danmakuMode = true
         set(value) {
             field = value
-            appSettings.danmakuNotification = value
             summary?.text = if (value) {
-                systemSettings.headsup = false
                 context.getString(R.string.notifications_danmaku)
             } else {
-                systemSettings.headsup = true
                 context.getString(R.string.state_default)
             }
             isSelected = value
@@ -43,12 +40,16 @@ class NotificationTile @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         title?.text = context.getString(R.string.notifications_title)
-        activeMode = appSettings.danmakuNotification
         icon?.setImageResource(R.drawable.ic_action_heads_up)
+        danmakuMode = appSettings.danmakuNotification
     }
 
     override fun onClick(v: View?) {
         super.onClick(v)
-        activeMode = !activeMode
+        val newValue = !danmakuMode
+        danmakuMode = newValue
+        appSettings.danmakuNotification = newValue
+        // Danmaku and system heads-up are mutually exclusive in-game.
+        systemSettings.headsup = !newValue
     }
 }

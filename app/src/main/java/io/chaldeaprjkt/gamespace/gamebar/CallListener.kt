@@ -62,8 +62,6 @@ class CallListener @Inject constructor(
     private val telecomManager = context.getSystemService(TelecomManager::class.java)
     private val notificationManager = context.getSystemService(NotificationManager::class.java)
 
-    private val callsMode = appSettings.callsMode
-    private val callsDelay = appSettings.callsDelay
     private val CHANNEL_ID = "gamespace_calls"
     private val NOTIFICATION_ID = 1001
     private val handler = Handler(Looper.getMainLooper())
@@ -160,83 +158,75 @@ class CallListener @Inject constructor(
     }
 
     private fun handleIncomingCall(number: String, autoAnswer: Boolean) {
-        if (pendingCallAction != null) {
-            handler.removeCallbacks(pendingCallAction!!)
-        }
+        pendingCallAction?.let { handler.removeCallbacks(it) }
 
-        pendingCallAction = Runnable {
-            if (autoAnswer) {
-                telecomManager?.acceptRingingCall()
-                showCallNotification(number, true)
-            } else {
-                telecomManager?.endCall()
-                showCallNotification(number, false)
-            }
+        val action = Runnable {
+            runCatching {
+                if (autoAnswer) {
+                    telecomManager?.acceptRingingCall()
+                    showCallNotification(number, true)
+                } else {
+                    telecomManager?.endCall()
+                    showCallNotification(number, false)
+                }
+            }.onFailure { Log.w(TAG, "Failed to handle incoming call", it) }
             pendingCallAction = null
         }
+        pendingCallAction = action
 
-        if (callsDelay > 0) {
-            handler.postDelayed(pendingCallAction!!, callsDelay * 1000L)
+        val delaySec = appSettings.callsDelay
+        if (delaySec > 0) {
+            handler.postDelayed(action, delaySec * 1000L)
         } else {
-            pendingCallAction?.run()
+            action.run()
         }
     }
 
     private inner class Callback : TelephonyCallback(), TelephonyCallback.CallStateListener {
         private var previousState = TelephonyManager.CALL_STATE_IDLE
         private var previousAudioMode = audioManager?.mode
-        private var incomingNumber: String? = null
 
         override fun onCallStateChanged(state: Int) {
-            if (callsMode == 0) return
+            val mode = appSettings.callsMode
+            if (mode == 0) return
             when (state) {
                 TelephonyManager.CALL_STATE_RINGING -> {
                     if (!checkPermission()) return
-                    incomingNumber = telephonyManager?.callState?.let { 
-                        try {
-                            val method = TelephonyManager::class.java.getDeclaredMethod("getIncomingPhoneNumber")
-                            method.isAccessible = true
-                            method.invoke(telephonyManager) as String
-                        } catch (e: Exception) {
-                            "Unknown"
-                        }
-                    } ?: "Unknown"
-                    
-                    handleIncomingCall(incomingNumber!!, callsMode == 1)
+                    val number = runCatching {
+                        val method = TelephonyManager::class.java.getDeclaredMethod("getIncomingPhoneNumber")
+                        method.isAccessible = true
+                        method.invoke(telephonyManager) as? String
+                    }.getOrNull().orEmpty().ifBlank { "Unknown" }
+                    handleIncomingCall(number, mode == 1)
                 }
                 TelephonyManager.CALL_STATE_OFFHOOK -> {
-                    if (callsMode == 2) return
+                    if (mode == 2) return
                     if (previousState == TelephonyManager.CALL_STATE_RINGING) {
-                        if (isHeadsetPluggedIn()) {
-                            audioManager?.isSpeakerphoneOn = false
+                        val speaker = !isHeadsetPluggedIn()
+                        runCatching {
+                            audioManager?.isSpeakerphoneOn = speaker
+                            AudioSystem.setForceUse(
+                                AudioSystem.FOR_COMMUNICATION,
+                                if (speaker) AudioSystem.FORCE_SPEAKER else AudioSystem.FORCE_NONE
+                            )
+                            audioManager?.mode = AudioManager.MODE_IN_COMMUNICATION
+                        }.onFailure { Log.w(TAG, "Failed to route in-game call audio", it) }
+                    }
+                }
+                TelephonyManager.CALL_STATE_IDLE -> {
+                    if (mode == 2) return
+                    if (previousState == TelephonyManager.CALL_STATE_OFFHOOK) {
+                        runCatching {
+                            audioManager?.mode = previousAudioMode ?: AudioManager.MODE_NORMAL
                             AudioSystem.setForceUse(
                                 AudioSystem.FOR_COMMUNICATION,
                                 AudioSystem.FORCE_NONE
                             )
-                        } else {
-                            audioManager?.isSpeakerphoneOn = true
-                            AudioSystem.setForceUse(
-                                AudioSystem.FOR_COMMUNICATION,
-                                AudioSystem.FORCE_SPEAKER
-                            )
-                        }
-                        audioManager?.mode = AudioManager.MODE_IN_COMMUNICATION
+                            audioManager?.isSpeakerphoneOn = false
+                        }.onFailure { Log.w(TAG, "Failed to restore audio route", it) }
                     }
-                }
-                TelephonyManager.CALL_STATE_IDLE -> {
-                    if (callsMode == 2) return
-                    if (previousState == TelephonyManager.CALL_STATE_OFFHOOK) {
-                        audioManager?.mode = previousAudioMode ?: AudioManager.MODE_NORMAL
-                        AudioSystem.setForceUse(
-                            AudioSystem.FOR_COMMUNICATION,
-                            AudioSystem.FORCE_NONE
-                        )
-                        audioManager?.isSpeakerphoneOn = false
-                    }
-                    if (pendingCallAction != null) {
-                        handler.removeCallbacks(pendingCallAction!!)
-                        pendingCallAction = null
-                    }
+                    pendingCallAction?.let { handler.removeCallbacks(it) }
+                    pendingCallAction = null
                 }
             }
             previousState = state

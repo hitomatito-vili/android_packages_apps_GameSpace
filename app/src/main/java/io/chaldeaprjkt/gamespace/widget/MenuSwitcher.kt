@@ -14,7 +14,8 @@ import io.chaldeaprjkt.gamespace.utils.dp
 import io.chaldeaprjkt.gamespace.utils.entryPointOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.math.RoundingMode
 import java.text.DecimalFormat
@@ -28,8 +29,9 @@ class MenuSwitcher @JvmOverloads constructor(
     }
 
     private val appSettings by lazy { context.entryPointOf<ServiceViewEntryPoint>().appSettings() }
-    private val scope = CoroutineScope(Job() + Dispatchers.Main)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val taskManager by lazy { ActivityTaskManager.getService() }
+    private var fpsCallbackRegistered = false
 
     private val taskFpsCallback = object : TaskFpsCallback() {
         override fun onFpsReported(fps: Float) {
@@ -76,11 +78,19 @@ class MenuSwitcher @JvmOverloads constructor(
 
     private fun updateFrameRateBinding() {
         if (showFps) {
-            taskManager?.focusedRootTaskInfo?.taskId?.let {
-                wm.registerTaskFpsCallback(it, Runnable::run, taskFpsCallback)
+            val taskId = taskManager?.focusedRootTaskInfo?.taskId ?: return
+            if (fpsCallbackRegistered) {
+                runCatching { wm.unregisterTaskFpsCallback(taskFpsCallback) }
+            }
+            runCatching {
+                wm.registerTaskFpsCallback(taskId, Runnable::run, taskFpsCallback)
+                fpsCallbackRegistered = true
             }
         } else {
-            wm.unregisterTaskFpsCallback(taskFpsCallback)
+            if (fpsCallbackRegistered) {
+                runCatching { wm.unregisterTaskFpsCallback(taskFpsCallback) }
+                fpsCallbackRegistered = false
+            }
         }
     }
 
@@ -101,6 +111,10 @@ class MenuSwitcher @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
-        wm.unregisterTaskFpsCallback(taskFpsCallback)
+        if (fpsCallbackRegistered) {
+            runCatching { wm.unregisterTaskFpsCallback(taskFpsCallback) }
+            fpsCallbackRegistered = false
+        }
+        scope.cancel()
     }
 }

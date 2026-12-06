@@ -43,19 +43,20 @@ class GameModeTile @JvmOverloads constructor(
             field = value
             summary?.text = context.describeGameMode(value)
             isSelected = value != GameManager.GAME_MODE_STANDARD
-            gameModeUtils.setActiveGameMode(systemSettings, value)
         }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         title?.text = context.getString(R.string.game_mode_title)
-        activeMode = gameModeUtils.activeGame?.mode ?: GameManager.GAME_MODE_STANDARD
         icon?.setImageResource(R.drawable.ic_speed)
+        activeMode = gameModeUtils.activeGame?.mode ?: GameManager.GAME_MODE_STANDARD
     }
 
     override fun onClick(v: View?) {
         super.onClick(v)
         val current = modes.indexOf(activeMode)
-        activeMode = modes[if (current == modes.size - 1) 0 else current + 1]
+        val next = modes[if (current == modes.size - 1) 0 else current + 1]
+        activeMode = next
+        gameModeUtils.setActiveGameMode(systemSettings, next)
     }
 }

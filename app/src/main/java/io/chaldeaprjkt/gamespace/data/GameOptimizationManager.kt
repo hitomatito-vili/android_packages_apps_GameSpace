@@ -56,8 +56,10 @@ class GameOptimizationManager @Inject constructor(
         var killedPackages = 0
 
         runningApps.forEach { processInfo ->
-            if (processInfo.importance <=
-                ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+            // Only evict cached/background processes. Do not touch foreground,
+            // perceptible, service, or top-sleeping app processes.
+            if (processInfo.importance <
+                ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED
             ) {
                 return@forEach
             }
@@ -105,12 +107,14 @@ class GameOptimizationManager @Inject constructor(
     }
 
     private fun queryCacheSize(packageName: String): Long {
-        val storageStatsManager = context.getSystemService(StorageStatsManager::class.java)
-        return storageStatsManager.queryStatsForPackage(
-            StorageManager.UUID_DEFAULT,
-            packageName,
-            Process.myUserHandle()
-        ).cacheBytes
+        return runCatching {
+            val storageStatsManager = context.getSystemService(StorageStatsManager::class.java)
+            storageStatsManager.queryStatsForPackage(
+                StorageManager.UUID_DEFAULT,
+                packageName,
+                Process.myUserHandle()
+            ).cacheBytes
+        }.getOrDefault(0L)
     }
 
     companion object {
