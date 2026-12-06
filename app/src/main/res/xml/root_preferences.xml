@@ -165,6 +165,11 @@
 
     </PreferenceCategory>
 
+    <io.chaldeaprjkt.gamespace.preferences.PanelTilesPreference
+        android:key="gamespace_panel_tiles"
+        android:title="@string/panel_tiles_title"
+        android:summary="@string/panel_tiles_summary" />
+
     <io.chaldeaprjkt.gamespace.preferences.QuickStartAppPreference
         android:key="quick_start_apps"
         android:title="@string/quick_start_apps_title"

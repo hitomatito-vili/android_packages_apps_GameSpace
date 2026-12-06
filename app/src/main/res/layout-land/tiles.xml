@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GridLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/panel_tiles"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="4dp"
+    android:columnCount="4"
+    android:orientation="horizontal">
+
+    <io.chaldeaprjkt.gamespace.widget.tiles.GameModeTile
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
+
+    <io.chaldeaprjkt.gamespace.widget.tiles.FPSInfoTile
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
+
+    <io.chaldeaprjkt.gamespace.widget.tiles.StayAwakeTile
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
+
+    <io.chaldeaprjkt.gamespace.widget.tiles.LockGestureTile
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
+
+    <io.chaldeaprjkt.gamespace.widget.tiles.NotificationTile
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
+
+    <io.chaldeaprjkt.gamespace.widget.tiles.RingerModeTile
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
+
+    <io.chaldeaprjkt.gamespace.widget.tiles.AutoBrightnessTile
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
+
+    <io.chaldeaprjkt.gamespace.widget.tiles.SuppressFullscreenTile
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
+
+</GridLayout>

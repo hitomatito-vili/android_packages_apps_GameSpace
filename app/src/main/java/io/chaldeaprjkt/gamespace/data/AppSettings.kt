@@ -104,6 +104,14 @@ class AppSettings @Inject constructor(private val context: Context) {
         get() = db.getBoolean(KEY_ADB_DISABLE, false)
         set(it) = db.edit().putBoolean(KEY_ADB_DISABLE, it).apply()
 
+    var panelTileOrder: List<String>
+        get() = db.getString(KEY_PANEL_TILE_ORDER, "")?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
+        set(value) = db.edit().putString(KEY_PANEL_TILE_ORDER, value.joinToString(",")).apply()
+
+    var panelDisabledTiles: Set<String>
+        get() = db.getStringSet(KEY_PANEL_DISABLED_TILES, emptySet()) ?: emptySet()
+        set(value) = db.edit().putStringSet(KEY_PANEL_DISABLED_TILES, value).apply()
+
     companion object {
         const val KEY_HEADS_UP_DISABLE = "gamespace_heads_up_disabled"
         const val KEY_AUTO_BRIGHTNESS_DISABLE = "gamespace_auto_brightness_disabled"
@@ -123,5 +131,7 @@ class AppSettings @Inject constructor(private val context: Context) {
         const val KEY_HIGH_TOUCH_POLLING_RATE = "high_touch_polling_rate"
         const val KEY_DISPLAY_AUTO_OUTDOOR_MODE = "display_auto_outdoor_mode"
         const val KEY_ADB_DISABLE = "gamespace_adb_disabled"
+        const val KEY_PANEL_TILE_ORDER = "gamespace_panel_tile_order"
+        const val KEY_PANEL_DISABLED_TILES = "gamespace_panel_disabled_tiles"
     }
 }

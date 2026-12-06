@@ -21,6 +21,7 @@ import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowInsets
+import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.doOnLayout
@@ -46,6 +47,40 @@ class PanelView @JvmOverloads constructor(
         super.onAttachedToWindow()
         applyRelativeLocation()
         bindGameInfo()
+        applyTilePreferences()
+    }
+
+    private fun applyTilePreferences() {
+        val container = findViewById<GridLayout>(R.id.panel_tiles) ?: return
+        val appSettings = context.entryPointOf<ServiceViewEntryPoint>().appSettings()
+        val disabled = appSettings.panelDisabledTiles
+        val order = appSettings.panelTileOrder
+
+        val children = (0 until container.childCount).map { container.getChildAt(it) }
+        val byKey = children.associateBy { it.javaClass.simpleName }
+
+        // Reorder if a custom order exists.
+        if (order.isNotEmpty()) {
+            container.removeAllViews()
+            val added = mutableSetOf<String>()
+            order.forEach { key ->
+                val view = byKey[key] ?: return@forEach
+                container.addView(view)
+                added.add(key)
+            }
+            // Append any tiles not present in saved order (new tiles / upgrades).
+            children.forEach { view ->
+                val key = view.javaClass.simpleName
+                if (key !in added) container.addView(view)
+            }
+        }
+
+        // Apply visibility.
+        for (i in 0 until container.childCount) {
+            val view = container.getChildAt(i)
+            val key = view.javaClass.simpleName
+            view.visibility = if (key in disabled) View.GONE else View.VISIBLE
+        }
     }
 
     private fun bindGameInfo() {

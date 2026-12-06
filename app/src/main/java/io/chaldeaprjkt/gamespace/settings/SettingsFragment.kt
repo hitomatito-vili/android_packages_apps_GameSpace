@@ -26,6 +26,8 @@ import io.chaldeaprjkt.gamespace.data.AppSettings
 import io.chaldeaprjkt.gamespace.data.SystemSettings
 import io.chaldeaprjkt.gamespace.data.GameOptimizationManager
 import io.chaldeaprjkt.gamespace.preferences.AppListPreferences
+import io.chaldeaprjkt.gamespace.preferences.PanelTilesPreference
+import io.chaldeaprjkt.gamespace.preferences.PanelTilesPreferenceDialogFragment
 import io.chaldeaprjkt.gamespace.preferences.QuickStartAppPreference
 import io.chaldeaprjkt.gamespace.preferences.QuickStartAppPreferenceDialogFragment
 import io.chaldeaprjkt.gamespace.preferences.appselector.AppSelectorActivity
@@ -190,12 +192,18 @@ class SettingsFragment : Hilt_SettingsFragment(), Preference.OnPreferenceChangeL
     }
 
     override fun onDisplayPreferenceDialog(preference: Preference) {
-        if (preference is QuickStartAppPreference) {
-            val dialogFragment = QuickStartAppPreferenceDialogFragment.newInstance(preference.key)
-            dialogFragment.setTargetFragment(this, 0)
-            dialogFragment.show(parentFragmentManager, "QuickStartAppPreferenceDialogFragment")
-        } else {
-            super.onDisplayPreferenceDialog(preference)
+        when (preference) {
+            is QuickStartAppPreference -> {
+                val dialogFragment = QuickStartAppPreferenceDialogFragment.newInstance(preference.key)
+                dialogFragment.setTargetFragment(this, 0)
+                dialogFragment.show(parentFragmentManager, "QuickStartAppPreferenceDialogFragment")
+            }
+            is PanelTilesPreference -> {
+                val dialogFragment = PanelTilesPreferenceDialogFragment.newInstance(preference.key)
+                dialogFragment.setTargetFragment(this, 0)
+                dialogFragment.show(parentFragmentManager, "PanelTilesPreferenceDialogFragment")
+            }
+            else -> super.onDisplayPreferenceDialog(preference)
         }
     }
 }

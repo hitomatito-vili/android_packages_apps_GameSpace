@@ -20,6 +20,19 @@
     <string name="action_panel_title">Game panel</string>
     <string name="action_screenshot_title">Screenshot</string>
     <string name="action_record_title">Screen record</string>
+
+    <string name="panel_tiles_title">Panel tiles</string>
+    <string name="panel_tiles_summary">Choose which tiles are shown in the game panel</string>
+    <string name="panel_tiles_reset">Reset</string>
+
+    <string name="tile_game_mode">Game mode</string>
+    <string name="tile_fps_info">FPS</string>
+    <string name="tile_stay_awake">Stay awake</string>
+    <string name="tile_lock_gesture">Lock gesture</string>
+    <string name="tile_notification">Notifications</string>
+    <string name="tile_ringer_mode">Ringer mode</string>
+    <string name="tile_auto_brightness">Auto-brightness</string>
+    <string name="tile_suppress_fullscreen">Block fullscreen</string>
     <string name="settings_summary">Manage your gaming setup</string>
 
     <!-- Game options -->
