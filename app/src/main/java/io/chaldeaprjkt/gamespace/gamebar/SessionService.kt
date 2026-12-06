@@ -37,7 +37,8 @@ import io.chaldeaprjkt.gamespace.utils.ScreenUtils
 import io.chaldeaprjkt.gamespace.utils.isServiceRunning
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -64,16 +65,18 @@ class SessionService : Hilt_SessionService() {
     @Inject
     lateinit var callListener: CallListener
 
-    private val scope = CoroutineScope(Job() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val gameBarConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            isBarBinding = false
             isBarConnected = true
             gameBar = (service as GameBarService.GameBarBinder).getService()
             onGameBarReady()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            isBarBinding = false
             isBarConnected = false
             stopSelf()
         }
@@ -82,6 +85,7 @@ class SessionService : Hilt_SessionService() {
     private lateinit var gameBar: GameBarService
     private lateinit var gameManager: GameManager
     private var isBarConnected = false
+    private var isBarBinding = false
     private var commandIntent: Intent? = null
 
     @SuppressLint("WrongConstant")
@@ -111,19 +115,33 @@ class SessionService : Hilt_SessionService() {
     }
 
     private fun startGameBar() {
-        Intent(this, GameBarService::class.java).apply {
-            bindServiceAsUser(this, gameBarConnection, Context.BIND_AUTO_CREATE, UserHandle.CURRENT)
+        if (isBarConnected) {
+            onGameBarReady()
+            return
+        }
+        if (isBarBinding) return
+        isBarBinding = bindServiceAsUser(
+            Intent(this, GameBarService::class.java),
+            gameBarConnection,
+            Context.BIND_AUTO_CREATE,
+            UserHandle.CURRENT
+        )
+        if (!isBarBinding) {
+            Log.e(TAG, "Failed to bind GameBarService")
+            stopSelf()
         }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        scope.cancel()
         callListener.destroy()
 
         if (isBarConnected) {
             gameBar.onGameLeave()
             unbindService(gameBarConnection)
+            isBarConnected = false
         }
         session.unregister()
         gameModeUtils.unbind()
@@ -194,17 +212,18 @@ class SessionService : Hilt_SessionService() {
         const val STOP = "game_stop"
         const val EXTRA_PACKAGE_NAME = "package_name"
 
-        fun start(context: Context, app: String?) = Intent(context, SessionService::class.java)
-            .apply {
+        fun start(context: Context, app: String?) {
+            val intent = Intent(context, SessionService::class.java).apply {
                 action = START
                 putExtra(EXTRA_PACKAGE_NAME, app)
             }
-            .takeIf { !(context.isServiceRunning(SessionService::class.java)) }
-            ?.run { context.startServiceAsUser(this, UserHandle.CURRENT) }
+            context.startServiceAsUser(intent, UserHandle.CURRENT)
+        }
 
-        fun stop(context: Context) = Intent(context, SessionService::class.java)
-            .apply { action = STOP }
-            .takeIf { context.isServiceRunning(SessionService::class.java) }
-            ?.run { context.stopServiceAsUser(this, UserHandle.CURRENT) }
+        fun stop(context: Context) {
+            if (!context.isServiceRunning(SessionService::class.java)) return
+            val intent = Intent(context, SessionService::class.java).apply { action = STOP }
+            context.startServiceAsUser(intent, UserHandle.CURRENT)
+        }
     }
 }

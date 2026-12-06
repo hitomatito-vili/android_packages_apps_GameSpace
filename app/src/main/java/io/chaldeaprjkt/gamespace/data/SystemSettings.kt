@@ -139,39 +139,35 @@ class SystemSettings @Inject constructor(
             )
         }
 
+    private var pendingEdgeCutout: Boolean? = null
+
     var edgeCutout: Boolean
         get() {
-            val value = Settings.Secure.getIntForUser(
+            pendingEdgeCutout?.let { return it }
+            return Settings.Secure.getIntForUser(
                 resolver, Settings.Secure.EDGE_CUTOUT, 0,
                 UserHandle.USER_CURRENT
             ) == 1
-            // If the edge cutout last update is executed successfully
-            // then give the actual value.
-            // Otherwise return false.
-            // because we are updating setting with a delay.
-            // So it may read the setting value before updating.
-            // For example, closing and opening the game too quickly
-            // will make gamespace consider edge cutout enabled in device by
-            // default. In that case, it will enable the edge cutout system-wide
-            // instead of only for the game.
-            return edgeCutoutRunnable == null && value
         }
         set(value) {
-            // Cancel if there is any previous runnable is waiting
-            // to execute
-            if (edgeCutoutRunnable != null) {
-                handler.removeCallbacks(edgeCutoutRunnable!!)
-                edgeCutoutRunnable = null
-                return
+            // Last write wins: replace any pending update so quick enter/exit
+            // transitions don't drop the final requested state.
+            edgeCutoutRunnable?.let { handler.removeCallbacks(it) }
+            pendingEdgeCutout = value
+            val runnable = object : Runnable {
+                override fun run() {
+                    Settings.Secure.putIntForUser(
+                        resolver, Settings.Secure.EDGE_CUTOUT,
+                        value.toInt(), UserHandle.USER_CURRENT
+                    )
+                    if (edgeCutoutRunnable === this) {
+                        edgeCutoutRunnable = null
+                        pendingEdgeCutout = null
+                    }
+                }
             }
-            edgeCutoutRunnable = Runnable {
-                Settings.Secure.putIntForUser(
-                    resolver, Settings.Secure.EDGE_CUTOUT,
-                    value.toInt(), UserHandle.USER_CURRENT
-                )
-                edgeCutoutRunnable = null
-            }
-            handler.postDelayed(edgeCutoutRunnable!!, 1000)
+            edgeCutoutRunnable = runnable
+            handler.postDelayed(runnable, 1000)
         }
 
     var pulseHaptics

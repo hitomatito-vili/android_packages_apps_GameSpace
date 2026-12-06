@@ -45,7 +45,7 @@ class GameSession @Inject constructor(
     fun register(sessionName: String) {
         if (state?.packageName != sessionName) unregister()
 
-        state = SessionState(
+        val snapshot = SessionState(
             packageName = sessionName,
             autoBrightness = systemSettings.autoBrightness,
             statusbarBrightness = systemSettings.statusbarBrightness,
@@ -64,85 +64,99 @@ class GameSession @Inject constructor(
             displayAutoOutdoor = systemSettings.displayAutoOutdoor,
             adbEnabled = systemSettings.adbEnabled,
         )
+
         if (appSettings.noHeadsUp) {
             systemSettings.headsup = false
+            snapshot.appliedHeadsup = true
         }
         if (appSettings.noAutoBrightness) {
             systemSettings.autoBrightness = false
             systemSettings.statusbarBrightness = false
+            snapshot.appliedAutoBrightness = true
         }
         if (appSettings.danmakuNotification) {
             systemSettings.headsup = false
+            snapshot.appliedHeadsup = true
         }
         if (appSettings.noThreeScreenshot) {
             systemSettings.threeScreenshot = false
+            snapshot.appliedThreeScreenshot = true
         }
-        if (appSettings.doubleTaptoSleep){
+        if (appSettings.doubleTaptoSleep) {
             systemSettings.doubleTapToSleep = false
+            snapshot.appliedDoubleTapToSleep = true
         }
         if (appSettings.edgeCutout) {
             systemSettings.edgeCutout = true
+            snapshot.appliedEdgeCutout = true
         }
         if (appSettings.ringerMode != 3) {
             audioManager.ringerModeInternal = appSettings.ringerMode
+            snapshot.appliedRingerMode = true
         }
         if (appSettings.noPulseBassHaptics) {
             systemSettings.pulseHaptics = 0
+            snapshot.appliedPulseHaptics = true
         }
         if (systemSettings.isFastChargeSupported) {
-            val saved = state?.fastChargeMode ?: FastChargeMode.NONE
+            val saved = snapshot.fastChargeMode ?: FastChargeMode.NONE
             systemSettings.fastChargeMode = if (appSettings.fastChargeEnabler) {
                 if (saved == FastChargeMode.NONE) FastChargeMode.FAST_CHARGE else saved
             } else {
                 FastChargeMode.NONE
             }
+            snapshot.appliedFastCharge = true
         }
         if (appSettings.highTouchPollingRate) {
             systemSettings.highTouchPollingRate = false
+            snapshot.appliedHighTouchPollingRate = true
         }
         if (appSettings.displayAutoOutdoor) {
             systemSettings.displayAutoOutdoor = false
+            snapshot.appliedDisplayAutoOutdoor = true
         }
         if (appSettings.noAdbEnabled) {
             systemSettings.adbEnabled = false
+            snapshot.appliedAdb = true
         }
+
+        state = snapshot
     }
 
     fun unregister() {
         val orig = state?.copy() ?: return
-        if (appSettings.noHeadsUp) {
+        if (orig.appliedHeadsup) {
             orig.headsup?.let { systemSettings.headsup = it }
         }
-        if (appSettings.noAutoBrightness) {
+        if (orig.appliedAutoBrightness) {
             orig.autoBrightness?.let { systemSettings.autoBrightness = it }
             orig.statusbarBrightness?.let { systemSettings.statusbarBrightness = it }
         }
-        if (appSettings.danmakuNotification) {
-            orig.headsup?.let { systemSettings.headsup = it }
-        }
-        if (appSettings.noThreeScreenshot) {
+        if (orig.appliedThreeScreenshot) {
             orig.threeScreenshot?.let { systemSettings.threeScreenshot = it }
         }
-        if (appSettings.doubleTaptoSleep) {
-            orig.doubleTapToSleep?.let{ systemSettings.doubleTapToSleep = it }
+        if (orig.appliedDoubleTapToSleep) {
+            orig.doubleTapToSleep?.let { systemSettings.doubleTapToSleep = it }
         }
-        if (appSettings.edgeCutout) {
+        if (orig.appliedEdgeCutout) {
             orig.edgeCutout?.let { systemSettings.edgeCutout = it }
         }
-        if (appSettings.ringerMode != 3) {
+        if (orig.appliedRingerMode) {
             audioManager.ringerModeInternal = orig.ringerMode
         }
-        if (appSettings.noPulseBassHaptics) {
+        if (orig.appliedPulseHaptics) {
             systemSettings.pulseHaptics = orig.pulseHaptics
         }
-        orig.fastChargeMode?.let { systemSettings.fastChargeMode = it }
-        if (appSettings.highTouchPollingRate) {
+        if (orig.appliedFastCharge) {
+            orig.fastChargeMode?.let { systemSettings.fastChargeMode = it }
+        }
+        if (orig.appliedHighTouchPollingRate) {
             orig.highTouchPollingRate?.let { systemSettings.highTouchPollingRate = it }
         }
-        if (appSettings.displayAutoOutdoor) {
+        if (orig.appliedDisplayAutoOutdoor) {
             orig.displayAutoOutdoor?.let { systemSettings.displayAutoOutdoor = it }
         }
-        if (appSettings.noAdbEnabled) {
+        if (orig.appliedAdb) {
             orig.adbEnabled?.let { systemSettings.adbEnabled = it }
         }
         state = null

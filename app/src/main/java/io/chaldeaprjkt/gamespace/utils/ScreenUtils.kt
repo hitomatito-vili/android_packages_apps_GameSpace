@@ -27,27 +27,31 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.UserHandle
 import android.provider.Settings
+import android.util.Log
 import android.view.WindowManager
 import com.android.internal.util.ScreenshotHelper
 import com.android.systemui.screenrecord.IRemoteRecording
 import javax.inject.Inject
-import kotlin.system.exitProcess
 
 /**
  * utilities for interacting with system screenshot and recorder service
  */
 class ScreenUtils @Inject constructor(private val context: Context) {
 
+    companion object {
+        private const val TAG = "GameSpaceScreenUtils"
+    }
+
     private var isRecorderBound = false
     private var remoteRecording: IRemoteRecording? = null
     private var wakelock: PowerManager.WakeLock? = null
     private val recorderConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            try {
-                remoteRecording = IRemoteRecording.Stub.asInterface(service)
+            remoteRecording = try {
+                IRemoteRecording.Stub.asInterface(service)
             } catch (e: Exception) {
-                e.printStackTrace()
-                exitProcess(1)
+                Log.w(TAG, "Failed to bind recording service", e)
+                null
             }
         }
 
@@ -68,7 +72,7 @@ class ScreenUtils @Inject constructor(private val context: Context) {
             )
         }, recorderConnection, Context.BIND_AUTO_CREATE, UserHandle.CURRENT)
         if (!isRecorderBound) {
-            exitProcess(1)
+            Log.w(TAG, "Recording service unavailable; screen recording disabled")
         }
         @Suppress("DEPRECATION") // we use it for stay-awake feature
         wakelock = (context.getSystemService(Context.POWER_SERVICE) as PowerManager)

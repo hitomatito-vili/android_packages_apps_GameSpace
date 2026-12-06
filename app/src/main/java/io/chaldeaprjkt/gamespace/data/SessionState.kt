@@ -23,4 +23,16 @@ data class SessionState(
     var highTouchPollingRate: Boolean? = null,
     var displayAutoOutdoor: Boolean? = null,
     var adbEnabled: Boolean? = null,
+    // Tracks which overrides were actually applied so restore is deterministic.
+    var appliedAutoBrightness: Boolean = false,
+    var appliedHeadsup: Boolean = false,
+    var appliedThreeScreenshot: Boolean = false,
+    var appliedRingerMode: Boolean = false,
+    var appliedDoubleTapToSleep: Boolean = false,
+    var appliedEdgeCutout: Boolean = false,
+    var appliedPulseHaptics: Boolean = false,
+    var appliedFastCharge: Boolean = false,
+    var appliedHighTouchPollingRate: Boolean = false,
+    var appliedDisplayAutoOutdoor: Boolean = false,
+    var appliedAdb: Boolean = false,
 )
