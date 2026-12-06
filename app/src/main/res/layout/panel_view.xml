@@ -33,60 +33,38 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <RelativeLayout
+            <TextView
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content">
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="4dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/settings_title"
+                android:textSize="20sp" />
 
-                <TextView
-                    android:id="@+id/title_view"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="4dp"
-                    android:layout_alignParentStart="true"
-                    android:fontFamily="@*android:string/config_lightFontFamily"
-                    android:gravity="start|center_vertical"
-                    android:text="@string/settings_title"
-                    android:textSize="24sp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="2dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <TextClock
                     android:id="@+id/time_view"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="4dp"
-                    android:layout_alignParentEnd="true"
-                    android:layout_toEndOf="@id/title_view"
-                    android:fontFamily="@*android:string/config_lightFontFamily"
-                    android:gravity="end|center_vertical"
-                    android:format12Hour="h:mm"
-                    android:format24Hour="kk:mm"
-                    android:textSize="24sp" />
-            </RelativeLayout>
-
-            <RelativeLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content">
+                    android:layout_weight="1"
+                    android:format12Hour="h:mm a"
+                    android:format24Hour="HH:mm"
+                    android:textSize="13sp" />
 
                 <io.chaldeaprjkt.gamespace.widget.BatteryView
                     android:id="@+id/battery_view"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="4dp"
-                    android:layout_alignParentStart="true"
-                    android:gravity="start|center_vertical"
+                    android:gravity="end"
                     android:textSize="13sp" />
-
-                <TextClock
-                    android:id="@+id/date_view"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="4dp"
-                    android:layout_alignParentEnd="true"
-                    android:layout_toEndOf="@id/battery_view"
-                    android:gravity="end|center_vertical"
-                    android:format12Hour="EEE, d MMM"
-                    android:format24Hour="EEE, d MMM"
-                    android:textSize="13sp" />
-            </RelativeLayout>
+            </LinearLayout>
 
             <io.chaldeaprjkt.gamespace.widget.QuickStartAppView
                 android:layout_width="match_parent"
@@ -100,21 +78,15 @@
                     android:layout_height="wrap_content" />
             </io.chaldeaprjkt.gamespace.widget.QuickStartAppView>
 
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginTop="6dp"
-                android:layout_marginBottom="2dp"
-                android:background="@android:drawable/divider_horizontal_dark" />
-
             <include layout="@layout/tiles" />
 
             <io.chaldeaprjkt.gamespace.widget.MemoryView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="6dp"
                 android:gravity="center"
-                android:textSize="13sp" />
+                android:textSize="12sp" />
 
         </LinearLayout>
     </ScrollView>
