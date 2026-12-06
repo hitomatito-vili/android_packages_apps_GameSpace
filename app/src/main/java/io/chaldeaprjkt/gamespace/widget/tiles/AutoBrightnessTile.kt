@@ -19,10 +19,14 @@ import android.content.Context
 import android.util.AttributeSet
 import android.view.View
 import io.chaldeaprjkt.gamespace.R
+import io.chaldeaprjkt.gamespace.utils.di.ServiceViewEntryPoint
+import io.chaldeaprjkt.gamespace.utils.entryPointOf
 
 class AutoBrightnessTile @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
 ) : BaseTile(context, attrs) {
+
+    private val session by lazy { context.entryPointOf<ServiceViewEntryPoint>().gameSession() }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -45,6 +49,7 @@ class AutoBrightnessTile @JvmOverloads constructor(
         if (newValue) {
             systemSettings.autoBrightness = false
             systemSettings.statusbarBrightness = false
+            session.markApplied { appliedAutoBrightness = true }
         }
     }
 }

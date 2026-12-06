@@ -21,10 +21,14 @@ import android.content.Context
 import android.util.AttributeSet
 import android.view.View
 import io.chaldeaprjkt.gamespace.R
+import io.chaldeaprjkt.gamespace.utils.di.ServiceViewEntryPoint
+import io.chaldeaprjkt.gamespace.utils.entryPointOf
 
 class NotificationTile @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
 ) : BaseTile(context, attrs) {
+
+    private val session by lazy { context.entryPointOf<ServiceViewEntryPoint>().gameSession() }
 
     private var danmakuMode = true
         set(value) {
@@ -51,5 +55,6 @@ class NotificationTile @JvmOverloads constructor(
         appSettings.danmakuNotification = newValue
         // Danmaku and system heads-up are mutually exclusive in-game.
         systemSettings.headsup = !newValue
+        session.markApplied { appliedHeadsup = true }
     }
 }

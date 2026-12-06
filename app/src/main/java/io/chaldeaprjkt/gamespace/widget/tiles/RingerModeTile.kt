@@ -20,12 +20,15 @@ import android.media.AudioManager
 import android.util.AttributeSet
 import android.view.View
 import io.chaldeaprjkt.gamespace.R
+import io.chaldeaprjkt.gamespace.utils.di.ServiceViewEntryPoint
+import io.chaldeaprjkt.gamespace.utils.entryPointOf
 
 class RingerModeTile @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
 ) : BaseTile(context, attrs) {
 
     private val audioManager by lazy { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    private val session by lazy { context.entryPointOf<ServiceViewEntryPoint>().gameSession() }
 
     private val modes = listOf(
         AudioManager.RINGER_MODE_SILENT,
@@ -56,6 +59,9 @@ class RingerModeTile @JvmOverloads constructor(
         appSettings.ringerMode = next
         if (next != 3) {
             audioManager.ringerModeInternal = next
+            session.markApplied { appliedRingerMode = true }
+        } else {
+            session.originalRingerMode()?.let { audioManager.ringerModeInternal = it }
         }
         sync()
     }

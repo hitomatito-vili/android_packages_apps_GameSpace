@@ -162,6 +162,14 @@ class GameSession @Inject constructor(
         state = null
     }
 
+    fun markApplied(update: SessionState.() -> Unit) {
+        val current = state?.copy() ?: return
+        current.update()
+        state = current
+    }
+
+    fun originalRingerMode(): Int? = state?.ringerMode
+
     fun finalize() {
         unregister()
     }

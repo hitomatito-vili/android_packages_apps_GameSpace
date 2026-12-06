@@ -44,6 +44,8 @@ import javax.inject.Inject
 
 @AndroidEntryPoint(Service::class)
 class SessionService : Hilt_SessionService() {
+
+    private enum class State { IDLE, STARTING, ACTIVE, STOPPING }
     @Inject
     lateinit var appSettings: AppSettings
 
@@ -87,6 +89,7 @@ class SessionService : Hilt_SessionService() {
     private var isBarConnected = false
     private var isBarBinding = false
     private var commandIntent: Intent? = null
+    private var state = State.IDLE
 
     @SuppressLint("WrongConstant")
     override fun onCreate() {
@@ -121,11 +124,13 @@ class SessionService : Hilt_SessionService() {
     }
 
     private fun startGameBar() {
+        if (state == State.STOPPING) return
         if (isBarConnected) {
             onGameBarReady()
             return
         }
         if (isBarBinding) return
+        state = State.STARTING
         isBarBinding = bindServiceAsUser(
             Intent(this, GameBarService::class.java),
             gameBarConnection,
@@ -134,6 +139,7 @@ class SessionService : Hilt_SessionService() {
         )
         if (!isBarBinding) {
             Log.e(TAG, "Failed to bind GameBarService")
+            state = State.IDLE
             stopSelf()
         }
     }
@@ -141,6 +147,7 @@ class SessionService : Hilt_SessionService() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        state = State.STOPPING
         scope.cancel()
         callListener.destroy()
 
@@ -152,6 +159,7 @@ class SessionService : Hilt_SessionService() {
         session.unregister()
         gameModeUtils.unbind()
         screenUtils.unbind()
+        state = State.IDLE
         super.onDestroy()
     }
 
@@ -160,6 +168,7 @@ class SessionService : Hilt_SessionService() {
             startGameBar()
             return
         }
+        if (state == State.STOPPING) return
 
         try {
             val intent = commandIntent ?: run {
@@ -180,8 +189,10 @@ class SessionService : Hilt_SessionService() {
             screenUtils.stayAwake = appSettings.stayAwake
             screenUtils.lockGesture = appSettings.lockGesture
             callListener.init()
+            state = State.ACTIVE
         } catch (e: Exception) {
-            Log.d(TAG, e.toString())
+            Log.e(TAG, "Failed to start game session", e)
+            state = State.IDLE
         }
     }
 
