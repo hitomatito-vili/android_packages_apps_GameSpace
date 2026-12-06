@@ -20,18 +20,12 @@
 package io.chaldeaprjkt.gamespace.gamebar
 
 import android.animation.ValueAnimator
-import android.app.Notification
-import android.content.ComponentName
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
-import android.os.RemoteException
-import android.os.UserHandle
-import android.service.notification.NotificationListenerService
-import android.service.notification.StatusBarNotification
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -50,7 +44,6 @@ import javax.inject.Inject
 
 import io.chaldeaprjkt.gamespace.R
 import io.chaldeaprjkt.gamespace.data.AppSettings
-import io.chaldeaprjkt.gamespace.gamebar.DanmakuServiceListener
 
 interface DanmakuServiceInterface {
     val danmakuNotificationMode: Boolean
@@ -58,13 +51,16 @@ interface DanmakuServiceInterface {
     fun getApplabel(packageName: String): String
 }
 
+/**
+ * Overlay controller for danmaku-style notifications. The actual notification
+ * stream comes from the manifest-bound [DanmakuServiceListener], which forwards to
+ * [active].
+ */
 @ServiceScoped
 class DanmakuService @Inject constructor(
     @ApplicationContext private val context: Context,
     private val appSettings: AppSettings
 ) : DanmakuServiceInterface {
-
-    private lateinit var notificationListener: DanmakuServiceListener
 
     private val notificationOverlay = TextView(context).apply {
         gravity = Gravity.CENTER
@@ -100,46 +96,27 @@ class DanmakuService @Inject constructor(
     private var overlayPositionAnimator: ValueAnimator? = null
 
     fun init() {
-        notificationListener = DanmakuServiceListener()
-        notificationListener.danmakuServiceInterface = this
+        active = this
         updateParams()
-        registerListener()
     }
 
     fun updateConfiguration(newConfig: Configuration) {
-        isPortrait = newConfig.orientation == Configuration.ORIENTATION_PORTRAIT
-        overlayAlphaAnimator?.end()
-        overlayPositionAnimator?.end()
-        updateParams()
-        updateViewLayoutSafely(layoutParams)
+        handler.post {
+            isPortrait = newConfig.orientation == Configuration.ORIENTATION_PORTRAIT
+            overlayAlphaAnimator?.end()
+            overlayPositionAnimator?.end()
+            updateParams()
+            updateViewLayoutSafely(layoutParams)
+        }
     }
 
     fun destroy() {
-        unregisterListener()
+        if (active === this) active = null
+        handler.removeCallbacksAndMessages(null)
         overlayAlphaAnimator?.cancel()
         overlayPositionAnimator?.cancel()
         removeViewSafely()
-    }
-
-    private fun registerListener() {
-        val componentName = ComponentName(context, DanmakuService::class.java)
-        try {
-            notificationListener.registerAsSystemService(
-                context,
-                componentName,
-                UserHandle.USER_CURRENT
-            )
-        } catch (e: RemoteException) {
-            Log.e(TAG, "RemoteException while registering danmaku service")
-        }
-    }
-
-    private fun unregisterListener() {
-        try {
-            notificationListener.unregisterAsSystemService()
-        } catch (e: RemoteException) {
-            Log.e(TAG, "RemoteException while registering danmaku service")
-        }
+        notificationStack.clear()
     }
 
     private fun updateParams() {
@@ -162,25 +139,31 @@ class DanmakuService @Inject constructor(
     }
 
     override fun showNotificationAsOverlay(notification: String) {
-        if (notificationOverlay.parent == null) {
-            notificationOverlay.alpha = 0f
-            notificationOverlay.text = notification
-            windowManager.addView(notificationOverlay, layoutParams)
-            pushNotification()
-        } else {
-            notificationStack.add(notification)
+        handler.post {
+            if (notificationOverlay.parent == null) {
+                notificationOverlay.alpha = 0f
+                notificationOverlay.text = notification
+                try {
+                    windowManager.addView(notificationOverlay, layoutParams)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to add danmaku overlay", e)
+                    return@post
+                }
+                pushNotification()
+            } else {
+                if (notificationStack.size >= NOTIFICATIONS_MAX_CACHED) {
+                    notificationStack.pollFirst()
+                }
+                notificationStack.add(notification)
+            }
         }
     }
 
     override fun getApplabel(packageName: String): String {
-        return packageName.let {
-                try {
-                    val appInfo = context.packageManager.getApplicationInfo(it, 0)
-                    context.packageManager.getApplicationLabel(appInfo).toString()
-                } catch (e: Exception) {
-                    ""
-                }
-            }
+        return runCatching {
+            val appInfo = context.packageManager.getApplicationInfo(packageName, 0)
+            context.packageManager.getApplicationLabel(appInfo).toString()
+        }.getOrDefault("")
     }
 
     override val danmakuNotificationMode: Boolean
@@ -251,6 +234,9 @@ class DanmakuService @Inject constructor(
 
     companion object {
         private const val TAG = "DanmakuService"
+
+        @Volatile
+        var active: DanmakuServiceInterface? = null
 
         private const val SLIDE_ANIMATION_DISTANCE_FACTOR = 0.5f
 

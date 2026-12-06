@@ -23,44 +23,58 @@ import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
+/**
+ * System-bound notification listener (declared in manifest). It only forwards
+ * notifications to the active [DanmakuService] controller owned by GameBarService.
+ */
 class DanmakuServiceListener : NotificationListenerService() {
 
-    private val postedNotifications = mutableMapOf<String, Long>()
-
+    private val postedNotifications = linkedMapOf<String, Long>()
     private val appLabelsCache = mutableMapOf<String, String?>()
-
-    var danmakuServiceInterface: DanmakuServiceInterface? = null
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        getActiveNotifications()?.forEach { sbn ->
-            if (sbn.isClearable && !sbn.isOngoing) {
-                val danmakuText = extractDanmakuText(sbn)
-                if (danmakuText.isNotBlank()) {
-                    postedNotifications[danmakuText] = System.currentTimeMillis()
+        val active = getActiveNotifications() ?: return
+        synchronized(postedNotifications) {
+            postedNotifications.clear()
+            active.forEach { sbn ->
+                if (sbn.isClearable && !sbn.isOngoing) {
+                    val danmakuText = extractDanmakuText(sbn)
+                    if (danmakuText.isNotBlank()) {
+                        rememberLocked(danmakuText)
+                    }
                 }
             }
         }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        val notificationMode = danmakuServiceInterface?.danmakuNotificationMode ?: return
-        if (!notificationMode || !sbn.isClearable || sbn.isOngoing) return
+        val controller = DanmakuService.active ?: return
+        if (!controller.danmakuNotificationMode || !sbn.isClearable || sbn.isOngoing) return
 
         val danmakuText = extractDanmakuText(sbn)
+        if (danmakuText.isBlank()) return
 
-        if (danmakuText.isNotBlank()) {
-            if (!postedNotifications.containsKey(danmakuText)) {
-                postedNotifications[danmakuText] = System.currentTimeMillis()
-                danmakuServiceInterface?.showNotificationAsOverlay(danmakuText)
-            }
+        synchronized(postedNotifications) {
+            if (postedNotifications.containsKey(danmakuText)) return
+            rememberLocked(danmakuText)
         }
+        controller.showNotificationAsOverlay(danmakuText)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         val danmakuText = extractDanmakuText(sbn)
-        if (danmakuText.isNotBlank()) {
+        if (danmakuText.isBlank()) return
+        synchronized(postedNotifications) {
             postedNotifications.remove(danmakuText)
+        }
+    }
+
+    private fun rememberLocked(text: String) {
+        postedNotifications[text] = System.currentTimeMillis()
+        while (postedNotifications.size > NOTIFICATIONS_MAX_CACHED) {
+            val eldest = postedNotifications.entries.firstOrNull()?.key ?: break
+            postedNotifications.remove(eldest)
         }
     }
 
@@ -71,13 +85,16 @@ class DanmakuServiceListener : NotificationListenerService() {
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
 
         val appLabel = appLabelsCache.getOrPut(sbn.packageName) {
-            danmakuServiceInterface?.getApplabel(sbn.packageName)
+            DanmakuService.active?.getApplabel(sbn.packageName) ?: runCatching {
+                val appInfo = applicationContext.packageManager.getApplicationInfo(sbn.packageName, 0)
+                applicationContext.packageManager.getApplicationLabel(appInfo).toString()
+            }.getOrDefault("")
         } ?: ""
 
         // Skip annoying notification headers
-        if (!title.isNullOrBlank() && !appLabel.isNullOrBlank()) {
-            if (sbn.isGroup && title.contains(appLabel, ignoreCase = true)) return ""
-        }
+        if (!title.isNullOrBlank() && appLabel.isNotBlank() && sbn.isGroup &&
+            title.contains(appLabel, ignoreCase = true)
+        ) return ""
 
         return buildDanmakuText(title, text)
     }
