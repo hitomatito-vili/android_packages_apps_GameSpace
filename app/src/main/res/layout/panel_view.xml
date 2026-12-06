@@ -34,6 +34,7 @@
             android:padding="16dp">
 
             <TextView
+                android:id="@+id/panel_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="4dp"
@@ -56,6 +57,7 @@
                     android:layout_weight="1"
                     android:format12Hour="h:mm a"
                     android:format24Hour="HH:mm"
+                    android:textColor="?android:attr/textColorSecondary"
                     android:textSize="13sp" />
 
                 <io.chaldeaprjkt.gamespace.widget.BatteryView
@@ -63,13 +65,25 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:gravity="end"
+                    android:textColor="?android:attr/textColorSecondary"
                     android:textSize="13sp" />
             </LinearLayout>
+
+            <TextClock
+                android:id="@+id/date_view"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="1dp"
+                android:format12Hour="EEE, MMM d"
+                android:format24Hour="EEE, MMM d"
+                android:textColor="?android:attr/textColorSecondary"
+                android:textSize="12sp" />
 
             <io.chaldeaprjkt.gamespace.widget.QuickStartAppView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="8dp"
                 android:layout_marginBottom="4dp">
 
                 <androidx.recyclerview.widget.RecyclerView
@@ -84,8 +98,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="4dp"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="8dp"
                 android:gravity="center"
+                android:textColor="?android:attr/textColorSecondary"
                 android:textSize="12sp" />
 
         </LinearLayout>
