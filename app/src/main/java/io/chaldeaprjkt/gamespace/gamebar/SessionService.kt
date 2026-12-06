@@ -107,11 +107,17 @@ class SessionService : Hilt_SessionService() {
             return tryStartFromDeath()
         }
 
-        when (intent?.action) {
-            START -> startGameBar()
-            STOP -> stopSelf()
+        return when (intent?.action) {
+            START -> {
+                startGameBar()
+                START_STICKY
+            }
+            STOP -> {
+                stopSelf()
+                START_NOT_STICKY
+            }
+            else -> START_STICKY
         }
-        return START_STICKY
     }
 
     private fun startGameBar() {
