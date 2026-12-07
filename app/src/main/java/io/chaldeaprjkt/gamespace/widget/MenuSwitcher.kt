@@ -3,6 +3,7 @@ package io.chaldeaprjkt.gamespace.widget
 import android.app.ActivityTaskManager
 import android.content.Context
 import android.graphics.Color
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
@@ -34,10 +35,13 @@ class MenuSwitcher @JvmOverloads constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val taskManager by lazy { ActivityTaskManager.getService() }
     private var fpsCallbackRegistered = false
+    private var boundTaskId = -1
+    private var lastFpsUpdateUptimeMs = 0L
 
     private val taskFpsCallback = object : TaskFpsCallback() {
         override fun onFpsReported(fps: Float) {
             if (isAttachedToWindow) {
+                lastFpsUpdateUptimeMs = SystemClock.uptimeMillis()
                 onFrameUpdated(fps)
             }
         }
@@ -58,19 +62,31 @@ class MenuSwitcher @JvmOverloads constructor(
     private val fpsRefresh = object : Runnable {
         override fun run() {
             if (!showFps || !isAttachedToWindow) return
-            updateFrameRateBinding()
+            val taskId = taskManager?.focusedRootTaskInfo?.taskId ?: -1
+            val stale = SystemClock.uptimeMillis() - lastFpsUpdateUptimeMs > FPS_STALE_MS
+            if (stale || taskId != boundTaskId || !fpsCallbackRegistered) {
+                updateFrameRateBinding(force = stale || taskId != boundTaskId)
+            }
             postDelayed(this, FPS_REFRESH_MS)
         }
     }
 
     private companion object {
-        const val FPS_REFRESH_MS = 3000L
+        const val FPS_REFRESH_MS = 2000L
+        const val FPS_STALE_MS = 4000L
     }
 
     var showFps = false
         set(value) {
             field = value
+            if (!value) {
+                lastFpsUpdateUptimeMs = 0L
+                boundTaskId = -1
+            } else {
+                lastFpsUpdateUptimeMs = SystemClock.uptimeMillis()
+            }
             updateFpsVisibility()
+            if (value) updateFrameRateBinding()
             scheduleFpsRefresh()
         }
 
@@ -111,30 +127,39 @@ class MenuSwitcher @JvmOverloads constructor(
         }
     }
 
-    private fun updateFrameRateBinding() {
-        if (showFps) {
-            val taskId = taskManager?.focusedRootTaskInfo?.taskId ?: run {
-                if (fpsCallbackRegistered) {
-                    runCatching { wm.unregisterTaskFpsCallback(taskFpsCallback) }
-                    fpsCallbackRegistered = false
-                }
-                return
-            }
+    private fun updateFrameRateBinding(force: Boolean = false) {
+        if (!showFps) {
             if (fpsCallbackRegistered) {
                 runCatching { wm.unregisterTaskFpsCallback(taskFpsCallback) }
                 fpsCallbackRegistered = false
             }
-            runCatching {
-                wm.registerTaskFpsCallback(taskId, Runnable::run, taskFpsCallback)
-                fpsCallbackRegistered = true
-            }.onFailure {
-                fpsCallbackRegistered = false
-            }
-        } else {
+            boundTaskId = -1
+            return
+        }
+
+        val taskId = taskManager?.focusedRootTaskInfo?.taskId ?: run {
             if (fpsCallbackRegistered) {
                 runCatching { wm.unregisterTaskFpsCallback(taskFpsCallback) }
                 fpsCallbackRegistered = false
             }
+            boundTaskId = -1
+            return
+        }
+
+        if (!force && fpsCallbackRegistered && boundTaskId == taskId) return
+
+        if (fpsCallbackRegistered) {
+            runCatching { wm.unregisterTaskFpsCallback(taskFpsCallback) }
+            fpsCallbackRegistered = false
+        }
+
+        runCatching {
+            wm.registerTaskFpsCallback(taskId, Runnable::run, taskFpsCallback)
+            fpsCallbackRegistered = true
+            boundTaskId = taskId
+        }.onFailure {
+            fpsCallbackRegistered = false
+            boundTaskId = -1
         }
     }
 
