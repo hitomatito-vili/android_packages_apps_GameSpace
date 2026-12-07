@@ -55,13 +55,23 @@ class MenuSwitcher @JvmOverloads constructor(
     private val fpsValue: TextView?
         get() = findViewById(R.id.fps_value)
 
-    private val fpsLabel: TextView?
-        get() = findViewById(R.id.fps_label)
+    private val fpsRefresh = object : Runnable {
+        override fun run() {
+            if (!showFps || !isAttachedToWindow) return
+            updateFrameRateBinding()
+            postDelayed(this, FPS_REFRESH_MS)
+        }
+    }
+
+    private companion object {
+        const val FPS_REFRESH_MS = 3000L
+    }
 
     var showFps = false
         set(value) {
             field = value
             updateFpsVisibility()
+            scheduleFpsRefresh()
         }
 
     var isDragged = false
@@ -92,6 +102,13 @@ class MenuSwitcher @JvmOverloads constructor(
         fps >= 50f -> Color.parseColor("#7EE787") // calm green
         fps >= 30f -> Color.parseColor("#F2CC60") // amber
         else -> Color.parseColor("#FF7B72")        // soft red
+    }
+
+    private fun scheduleFpsRefresh() {
+        removeCallbacks(fpsRefresh)
+        if (showFps && isAttachedToWindow) {
+            postDelayed(fpsRefresh, FPS_REFRESH_MS)
+        }
     }
 
     private fun updateFrameRateBinding() {
@@ -138,14 +155,16 @@ class MenuSwitcher @JvmOverloads constructor(
         super.onAttachedToWindow()
         updateFpsVisibility()
         updateFrameRateBinding()
+        scheduleFpsRefresh()
     }
 
     override fun onDetachedFromWindow() {
-        super.onDetachedFromWindow()
+        removeCallbacks(fpsRefresh)
         if (fpsCallbackRegistered) {
             runCatching { wm.unregisterTaskFpsCallback(taskFpsCallback) }
             fpsCallbackRegistered = false
         }
         scope.cancel()
+        super.onDetachedFromWindow()
     }
 }
