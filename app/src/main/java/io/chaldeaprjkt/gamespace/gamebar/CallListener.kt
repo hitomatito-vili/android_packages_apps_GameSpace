@@ -74,18 +74,21 @@ class CallListener @Inject constructor(
     private var callStatus: Int = TelephonyManager.CALL_STATE_OFFHOOK
 
     fun init() {
-        executor = Executors.newSingleThreadExecutor()
-        telephonyManager?.registerTelephonyCallback(executor!!, telephonyCallback)
+        destroy()
+        executor = Executors.newSingleThreadExecutor().also {
+            telephonyManager?.registerTelephonyCallback(it, telephonyCallback)
+        }
         createNotificationChannel()
     }
 
     fun destroy() {
-        if (pendingCallAction != null) {
-            handler.removeCallbacks(pendingCallAction!!)
+        pendingCallAction?.let {
+            handler.removeCallbacks(it)
             pendingCallAction = null
         }
-        telephonyManager?.unregisterTelephonyCallback(telephonyCallback)
+        runCatching { telephonyManager?.unregisterTelephonyCallback(telephonyCallback) }
         executor?.shutdownNow()
+        executor = null
     }
 
     private fun isHeadsetPluggedIn(): Boolean {

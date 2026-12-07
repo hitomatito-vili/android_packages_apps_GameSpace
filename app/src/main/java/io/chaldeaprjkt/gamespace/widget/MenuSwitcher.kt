@@ -71,20 +71,29 @@ class MenuSwitcher @JvmOverloads constructor(
 
     private fun onFrameUpdated(newValue: Float) = scope.launch {
         DecimalFormat("#").apply {
-            roundingMode = RoundingMode.HALF_EVEN
+            roundingMode = RoundingMode.HALF_UP
             content?.text = this.format(newValue)
         }
     }
 
     private fun updateFrameRateBinding() {
         if (showFps) {
-            val taskId = taskManager?.focusedRootTaskInfo?.taskId ?: return
+            val taskId = taskManager?.focusedRootTaskInfo?.taskId ?: run {
+                if (fpsCallbackRegistered) {
+                    runCatching { wm.unregisterTaskFpsCallback(taskFpsCallback) }
+                    fpsCallbackRegistered = false
+                }
+                return
+            }
             if (fpsCallbackRegistered) {
                 runCatching { wm.unregisterTaskFpsCallback(taskFpsCallback) }
+                fpsCallbackRegistered = false
             }
             runCatching {
                 wm.registerTaskFpsCallback(taskId, Runnable::run, taskFpsCallback)
                 fpsCallbackRegistered = true
+            }.onFailure {
+                fpsCallbackRegistered = false
             }
         } else {
             if (fpsCallbackRegistered) {
