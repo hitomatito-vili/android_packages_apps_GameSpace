@@ -2,9 +2,13 @@ package io.chaldeaprjkt.gamespace.widget
 
 import android.app.ActivityTaskManager
 import android.content.Context
+import android.graphics.Color
 import android.util.AttributeSet
 import android.view.LayoutInflater
+import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.window.TaskFpsCallback
@@ -22,7 +26,7 @@ import java.text.DecimalFormat
 
 class MenuSwitcher @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
-) : LinearLayout(context, attrs) {
+) : FrameLayout(context, attrs) {
 
     init {
         LayoutInflater.from(context).inflate(R.layout.bar_menu_switcher, this, true)
@@ -44,19 +48,28 @@ class MenuSwitcher @JvmOverloads constructor(
     private val wm: WindowManager
         get() = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
-    private val content: TextView?
-        get() = findViewById(R.id.menu_content)
+    private val iconView: ImageView?
+        get() = findViewById(R.id.menu_icon)
+
+    private val fpsContainer: View?
+        get() = findViewById(R.id.fps_container)
+
+    private val fpsValue: TextView?
+        get() = findViewById(R.id.fps_value)
+
+    private val fpsLabel: TextView?
+        get() = findViewById(R.id.fps_label)
 
     var showFps = false
         set(value) {
-            setMenuIcon(null)
             field = value
+            updateFpsVisibility()
         }
 
     var isDragged = false
         set(value) {
-            if (value && !showFps) setMenuIcon(R.drawable.ic_drag)
             field = value
+            if (value && !showFps) setMenuIcon(R.drawable.ic_drag)
         }
 
     fun updateIconState(isExpanded: Boolean, location: Int) {
@@ -70,10 +83,17 @@ class MenuSwitcher @JvmOverloads constructor(
     }
 
     private fun onFrameUpdated(newValue: Float) = scope.launch {
-        DecimalFormat("#").apply {
+        val fps = newValue.coerceAtLeast(0f)
+        fpsValue?.text = DecimalFormat("#").apply {
             roundingMode = RoundingMode.HALF_UP
-            content?.text = this.format(newValue)
-        }
+        }.format(fps)
+        fpsValue?.setTextColor(colorForFps(fps))
+    }
+
+    private fun colorForFps(fps: Float): Int = when {
+        fps >= 50f -> Color.parseColor("#7EE787") // calm green
+        fps >= 30f -> Color.parseColor("#F2CC60") // amber
+        else -> Color.parseColor("#FF7B72")        // soft red
     }
 
     private fun updateFrameRateBinding() {
@@ -103,18 +123,22 @@ class MenuSwitcher @JvmOverloads constructor(
         }
     }
 
+    private fun updateFpsVisibility() {
+        fpsContainer?.visibility = if (showFps) View.VISIBLE else View.GONE
+        iconView?.visibility = if (showFps) View.GONE else View.VISIBLE
+    }
+
     private fun setMenuIcon(icon: Int?) {
-        when (icon) {
-            R.drawable.ic_close, R.drawable.ic_drag -> layoutParams.width = 36.dp
-            else -> layoutParams.width = LayoutParams.WRAP_CONTENT
-        }
-        val ic = icon?.takeIf { !showFps }?.let { resources.getDrawable(it, context.theme) }
-        content?.textScaleX = if (showFps) 1f else 0f
-        content?.setCompoundDrawablesRelativeWithIntrinsicBounds(null, ic, null, null)
+        updateFpsVisibility()
+        if (showFps) return
+        iconView?.setImageDrawable(
+            icon?.let { resources.getDrawable(it, context.theme) }
+        )
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        updateFpsVisibility()
         updateFrameRateBinding()
     }
 
