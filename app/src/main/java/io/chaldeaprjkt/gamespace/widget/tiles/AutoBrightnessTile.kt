@@ -50,6 +50,9 @@ class AutoBrightnessTile @JvmOverloads constructor(
             systemSettings.autoBrightness = false
             systemSettings.statusbarBrightness = false
             session.markApplied { appliedAutoBrightness = true }
+        } else {
+            session.originalAutoBrightness()?.let { systemSettings.autoBrightness = it }
+            session.originalStatusbarBrightness()?.let { systemSettings.statusbarBrightness = it }
         }
     }
 }

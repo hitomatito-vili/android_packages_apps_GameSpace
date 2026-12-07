@@ -98,7 +98,11 @@ class GameBarService : Hilt_GameBarService() {
             layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             gravity = Gravity.CENTER_VERTICAL
-
+            // Subtle blur/dim behind the panel for a cleaner, premium look.
+            blurBehindRadius = 28
+            dimAmount = 0.20f
+            flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND or
+                WindowManager.LayoutParams.FLAG_DIM_BEHIND
         }
 
     private val screenReceiver = object : BroadcastReceiver() {

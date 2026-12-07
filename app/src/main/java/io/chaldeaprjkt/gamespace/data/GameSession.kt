@@ -170,6 +170,10 @@ class GameSession @Inject constructor(
 
     fun originalRingerMode(): Int? = state?.ringerMode
 
+    fun originalAutoBrightness(): Boolean? = state?.autoBrightness
+
+    fun originalStatusbarBrightness(): Boolean? = state?.statusbarBrightness
+
     fun finalize() {
         unregister()
     }
