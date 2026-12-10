@@ -187,7 +187,7 @@ class CallListener @Inject constructor(
 
     private inner class Callback : TelephonyCallback(), TelephonyCallback.CallStateListener {
         private var previousState = TelephonyManager.CALL_STATE_IDLE
-        private var previousAudioMode = audioManager?.mode
+        private var previousAudioMode: Int? = null
 
         override fun onCallStateChanged(state: Int) {
             val mode = appSettings.callsMode
@@ -195,6 +195,9 @@ class CallListener @Inject constructor(
             when (state) {
                 TelephonyManager.CALL_STATE_RINGING -> {
                     if (!checkPermission()) return
+                    if (previousState == TelephonyManager.CALL_STATE_IDLE) {
+                        previousAudioMode = audioManager?.mode
+                    }
                     val number = runCatching {
                         val method = TelephonyManager::class.java.getDeclaredMethod("getIncomingPhoneNumber")
                         method.isAccessible = true
@@ -227,6 +230,7 @@ class CallListener @Inject constructor(
                             )
                             audioManager?.isSpeakerphoneOn = false
                         }.onFailure { Log.w(TAG, "Failed to restore audio route", it) }
+                        previousAudioMode = null
                     }
                     pendingCallAction?.let { handler.removeCallbacks(it) }
                     pendingCallAction = null
