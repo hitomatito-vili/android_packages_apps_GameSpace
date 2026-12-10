@@ -32,6 +32,7 @@ import android.view.WindowManager
 import com.android.internal.util.ScreenshotHelper
 import com.android.systemui.screenrecord.IRemoteRecording
 import javax.inject.Inject
+import kotlin.jvm.Volatile
 
 /**
  * utilities for interacting with system screenshot and recorder service
@@ -43,6 +44,7 @@ class ScreenUtils @Inject constructor(private val context: Context) {
     }
 
     private var isRecorderBound = false
+    @Volatile
     private var remoteRecording: IRemoteRecording? = null
     private var wakelock: PowerManager.WakeLock? = null
     private val recorderConnection = object : ServiceConnection {
