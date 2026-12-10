@@ -46,12 +46,20 @@ class GameModeUtils @Inject constructor(private val context: Context) {
     }
 
     fun setIntervention(packageName: String, modeData: List<GameConfig>? = null) {
+        val resolver = context.contentResolver
+        if (modeData.isNullOrEmpty()) {
+            val current = Settings.Secure.getString(resolver, Settings.Secure.GAME_OVERLAY)
+            if (current?.startsWith("$packageName;;") == true) {
+                Settings.Secure.putString(resolver, Settings.Secure.GAME_OVERLAY, null)
+            }
+            return
+        }
         // Separate key and value by ;; to identify them from
         // com.android.server.app.GameManagerService for the device_config property.
         // Example: org.derpfest.game;;mode=2,downscaleFactor=0.7:mode=3,downscaleFactor=0.8
-        val configValue = "${packageName};;${modeData?.asConfig()}"
+        val configValue = "${packageName};;${modeData.asConfig()}"
         Settings.Secure.putString(
-                context.contentResolver,
+                resolver,
                 Settings.Secure.GAME_OVERLAY,
                 configValue
         )
