@@ -121,9 +121,7 @@ class PerAppSettingsFragment : Hilt_PerAppSettingsFragment(),
                 return true
             }
             PREF_USE_ANGLE -> {
-                val newModes = GameConfig.ModeBuilder.apply {
-                    useAngle = newValue as Boolean
-                }.build()
+                val newModes = GameConfig.ModeBuilder.build(useAngle = newValue as Boolean)
                 gameModeUtils.setIntervention(gameInfo.packageName, newModes)
                 return true
             }
