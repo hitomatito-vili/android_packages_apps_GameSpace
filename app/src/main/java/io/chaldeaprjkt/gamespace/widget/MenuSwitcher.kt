@@ -1,6 +1,5 @@
 package io.chaldeaprjkt.gamespace.widget
 
-import android.app.ActivityTaskManager
 import android.content.Context
 import android.graphics.Color
 import android.os.SystemClock
@@ -33,7 +32,6 @@ class MenuSwitcher @JvmOverloads constructor(
 
     private val appSettings by lazy { context.entryPointOf<ServiceViewEntryPoint>().appSettings() }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val taskManager by lazy { ActivityTaskManager.getService() }
     private var fpsCallbackRegistered = false
     private var boundTaskId = -1
     private var lastFpsUpdateUptimeMs = 0L
@@ -62,18 +60,24 @@ class MenuSwitcher @JvmOverloads constructor(
     private val fpsRefresh = object : Runnable {
         override fun run() {
             if (!showFps || !isAttachedToWindow) return
-            val taskId = taskManager?.focusedRootTaskInfo?.taskId ?: -1
-            val stale = SystemClock.uptimeMillis() - lastFpsUpdateUptimeMs > FPS_STALE_MS
-            if (stale || taskId != boundTaskId || !fpsCallbackRegistered) {
-                updateFrameRateBinding(force = stale || taskId != boundTaskId)
+            val taskId = getFocusedTaskId()
+            val now = SystemClock.uptimeMillis()
+            val stale = lastFpsUpdateUptimeMs > 0L && now - lastFpsUpdateUptimeMs > FPS_STALE_MS
+            val awaitingFirstSample = lastFpsUpdateUptimeMs == 0L
+            if (stale || awaitingFirstSample || taskId != boundTaskId || !fpsCallbackRegistered) {
+                updateFrameRateBinding(force = stale || awaitingFirstSample || taskId != boundTaskId)
+                if (stale || awaitingFirstSample) {
+                    // Give the new registration a fresh window to avoid churn.
+                    lastFpsUpdateUptimeMs = now
+                }
             }
             postDelayed(this, FPS_REFRESH_MS)
         }
     }
 
     private companion object {
-        const val FPS_REFRESH_MS = 2000L
-        const val FPS_STALE_MS = 4000L
+        const val FPS_REFRESH_MS = 500L
+        const val FPS_STALE_MS = 2000L
     }
 
     var showFps = false
@@ -82,11 +86,13 @@ class MenuSwitcher @JvmOverloads constructor(
             if (!value) {
                 lastFpsUpdateUptimeMs = 0L
                 boundTaskId = -1
+                unregisterCallback()
             } else {
-                lastFpsUpdateUptimeMs = SystemClock.uptimeMillis()
+                lastFpsUpdateUptimeMs = 0L
+                fpsValue?.text = "--"
             }
             updateFpsVisibility()
-            if (value) updateFrameRateBinding()
+            if (value) updateFrameRateBinding(force = true)
             scheduleFpsRefresh()
         }
 
@@ -103,14 +109,16 @@ class MenuSwitcher @JvmOverloads constructor(
             location > 0 -> R.drawable.ic_arrow_right
             else -> R.drawable.ic_arrow_left
         }.let { setMenuIcon(it) }
-        updateFrameRateBinding()
+        if (showFps) updateFrameRateBinding(force = false)
+    }
+
+    private val fpsFormatter = DecimalFormat("#").apply {
+        roundingMode = RoundingMode.HALF_UP
     }
 
     private fun onFrameUpdated(newValue: Float) = scope.launch {
         val fps = newValue.coerceAtLeast(0f)
-        fpsValue?.text = DecimalFormat("#").apply {
-            roundingMode = RoundingMode.HALF_UP
-        }.format(fps)
+        fpsValue?.text = fpsFormatter.format(fps)
         fpsValue?.setTextColor(colorForFps(fps))
     }
 
@@ -127,31 +135,45 @@ class MenuSwitcher @JvmOverloads constructor(
         }
     }
 
+    private fun getFocusedTaskId(): Int {
+        return runCatching {
+            val atmClass = Class.forName("android.app.ActivityTaskManager")
+            val getService = atmClass.getDeclaredMethod("getService")
+            val atmService = getService.invoke(null) ?: return -1
+            val getFocusedRootTaskInfo = atmService.javaClass.getMethod("getFocusedRootTaskInfo")
+            val taskInfo = getFocusedRootTaskInfo.invoke(atmService) ?: return -1
+            runCatching {
+                taskInfo.javaClass.getField("taskId").getInt(taskInfo)
+            }.getOrElse {
+                taskInfo.javaClass.getField("mTaskId").getInt(taskInfo)
+            }
+        }.getOrDefault(-1)
+    }
+
+    private fun unregisterCallback() {
+        if (fpsCallbackRegistered) {
+            runCatching { wm.unregisterTaskFpsCallback(taskFpsCallback) }
+            fpsCallbackRegistered = false
+        }
+    }
+
     private fun updateFrameRateBinding(force: Boolean = false) {
         if (!showFps) {
-            if (fpsCallbackRegistered) {
-                runCatching { wm.unregisterTaskFpsCallback(taskFpsCallback) }
-                fpsCallbackRegistered = false
-            }
+            unregisterCallback()
             boundTaskId = -1
             return
         }
 
-        val taskId = taskManager?.focusedRootTaskInfo?.taskId ?: run {
-            if (fpsCallbackRegistered) {
-                runCatching { wm.unregisterTaskFpsCallback(taskFpsCallback) }
-                fpsCallbackRegistered = false
-            }
+        val taskId = getFocusedTaskId()
+        if (taskId <= 0) {
+            unregisterCallback()
             boundTaskId = -1
             return
         }
 
         if (!force && fpsCallbackRegistered && boundTaskId == taskId) return
 
-        if (fpsCallbackRegistered) {
-            runCatching { wm.unregisterTaskFpsCallback(taskFpsCallback) }
-            fpsCallbackRegistered = false
-        }
+        unregisterCallback()
 
         runCatching {
             wm.registerTaskFpsCallback(taskId, Runnable::run, taskFpsCallback)
@@ -179,16 +201,13 @@ class MenuSwitcher @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         updateFpsVisibility()
-        updateFrameRateBinding()
+        if (showFps) updateFrameRateBinding(force = true)
         scheduleFpsRefresh()
     }
 
     override fun onDetachedFromWindow() {
         removeCallbacks(fpsRefresh)
-        if (fpsCallbackRegistered) {
-            runCatching { wm.unregisterTaskFpsCallback(taskFpsCallback) }
-            fpsCallbackRegistered = false
-        }
+        unregisterCallback()
         scope.cancel()
         super.onDetachedFromWindow()
     }

@@ -22,6 +22,7 @@ import android.content.pm.PackageManager;
 import android.database.ContentObserver;
 import android.net.Uri;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.UserHandle;
 import android.provider.Settings;
 import android.util.AttributeSet;
@@ -46,7 +47,7 @@ public class QuickStartAppView extends LinearLayout {
     private RecyclerView recyclerView;
     private Context mContext;
     private SettingsContentObserver mObserver;
-    private PackageManager mPackageManager;
+    private boolean mObserverRegistered = false;
 
     public QuickStartAppView(Context context) {
         super(context);
@@ -72,10 +73,18 @@ public class QuickStartAppView extends LinearLayout {
 
     private void init(Context context) {
         mContext = context;
-        mObserver = new SettingsContentObserver(new Handler());
-        mContext.getContentResolver().registerContentObserver(
-                Settings.System.getUriFor("quick_start_apps"), true, mObserver);
-        mPackageManager = mContext.getPackageManager();
+        mObserver = new SettingsContentObserver(new Handler(Looper.getMainLooper()));
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (!mObserverRegistered) {
+            mContext.getContentResolver().registerContentObserver(
+                    Settings.System.getUriFor("quick_start_apps"), true, mObserver);
+            mObserverRegistered = true;
+        }
+        updateAppIcons();
     }
 
     private void updateAppIcons() {
@@ -166,7 +175,10 @@ public class QuickStartAppView extends LinearLayout {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        mContext.getContentResolver().unregisterContentObserver(mObserver);
+        if (mObserverRegistered) {
+            mContext.getContentResolver().unregisterContentObserver(mObserver);
+            mObserverRegistered = false;
+        }
     }
 
     public class MyRecyclerViewAdapter extends RecyclerView.Adapter<MyRecyclerViewAdapter.RecyclerHolder> {
