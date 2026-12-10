@@ -264,7 +264,10 @@ class GameBarService : Hilt_GameBarService() {
             if (rootPanelView.isAttachedToWindow) {
                 wm.removeViewImmediate(rootPanelView)
             }
+            rootPanelView.alpha = 0f
+            rootPanelView.visibility = View.INVISIBLE
         }
+        showPanel = false
         if (::rootBarView.isInitialized && rootBarView.isAttachedToWindow) {
             wm.removeViewImmediate(rootBarView)
             isRootViewAdded = false
